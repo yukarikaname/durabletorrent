@@ -8,13 +8,14 @@ import {
   resolveSelection,
   type SelectionInput,
 } from "./bittorrent/selection";
-import { torrentObjectKey } from "./storage/keys";
+import { stagingPieceKey, torrentObjectKey } from "./storage/keys";
 import { parseMagnet } from "./bittorrent/magnet";
 import { fetchMetadata } from "./bittorrent/metadata";
 import { buildTorrentFromInfo } from "./bittorrent/torrent-builder";
 import { normalizeTrackerUrls } from "./bittorrent/tracker-url";
 import { makePeerId } from "./lib/peer-id";
 import { estimateR2Storage, PRICING_AS_OF } from "./lib/pricing";
+import { parseByteRange } from "./lib/range";
 import { UI_HTML } from "./ui";
 
 export { TorrentSession } from "./do/TorrentSession";
@@ -27,6 +28,12 @@ interface TorrentStatus {
   manifestKey: string | null;
   outputDeleted?: boolean;
   expiresAt?: number | null;
+  outputBytes: number;
+  pieceLength: number;
+  pieceCount: number;
+  totalLength: number;
+  selection?: { ranges: Array<{ start: number; length: number }> };
+  media?: { playable: boolean; mime: string | null; path: string | null };
   progress: number;
   verifiedBytes: number;
   wantedBytes: number;
@@ -142,6 +149,10 @@ export default {
 
       if (request.method === "GET" && route.action === "download") {
         return await downloadObject(stub, env);
+      }
+
+      if (request.method === "GET" && route.action === "stream") {
+        return await streamObject(stub, env, request);
       }
 
       if (request.method === "GET" && route.action === "manifest") {
@@ -393,6 +404,118 @@ async function downloadObject(stub: DurableObjectStub, env: Env): Promise<Respon
   headers.set("content-length", String(object.size));
   headers.set("content-disposition", contentDisposition(status.name));
   return new Response(object.body, { headers });
+}
+
+async function streamObject(
+  stub: DurableObjectStub,
+  env: Env,
+  request: Request,
+): Promise<Response> {
+  let status = await readStatus(stub);
+  if (!status) return json({ error: "torrent session not found" }, 404);
+  if (!status.media?.playable || !status.media.mime) {
+    return json(
+      { error: "selection is not a single complete video or audio file" },
+      409,
+    );
+  }
+  if (status.outputDeleted) {
+    return json({ error: "the output files expired and were deleted" }, 410);
+  }
+  if (status.status === "paused" || status.status === "failed") {
+    return json({ error: "transfer is not active", status: status.status }, 409);
+  }
+
+  const parsed = parseByteRange(request.headers.get("range"), status.outputBytes);
+  if (parsed.invalid) {
+    return new Response(null, {
+      status: 416,
+      headers: { "content-range": `bytes */${status.outputBytes}` },
+    });
+  }
+
+  const range = parsed.range;
+  const start = range?.start ?? 0;
+  const length = range?.length ?? status.outputBytes;
+  const end = start + length;
+  const fileStart = status.selection?.ranges[0]?.start ?? 0;
+  const pieceLength = status.pieceLength;
+  const pieceCount = status.pieceCount;
+  const totalLength = status.totalLength;
+  const deadline = Date.now() + 120_000;
+  let cursor = start;
+  let lastStatusCheck = 0;
+
+  const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+
+  const readChunk = async (): Promise<Uint8Array> => {
+    const want = Math.min(4 * 1024 * 1024, end - cursor);
+    if (want <= 0) throw new Error("stream is complete");
+    const absolute = fileStart + cursor;
+    const pieceIndex = Math.floor(absolute / pieceLength);
+    const inPiece = absolute - pieceIndex * pieceLength;
+    const pieceSize = Math.min(pieceLength, totalLength - pieceIndex * pieceLength);
+    const take = Math.min(want, pieceSize - inPiece);
+    const key = stagingPieceKey(status!.id, pieceIndex, pieceCount);
+
+    while (true) {
+      if (Date.now() > deadline) {
+        throw new Error("timed out waiting for the next piece");
+      }
+      if (status!.outputDeleted) throw new Error("the output files expired");
+      if (status!.status === "paused" || status!.status === "failed") {
+        throw new Error("transfer is no longer active");
+      }
+
+      const staged = await env.BLOBS.get(key, {
+        range: { offset: inPiece, length: take },
+      });
+      if (staged) return new Uint8Array(await staged.arrayBuffer());
+
+      if (status!.status === "completed" && status!.outputKey) {
+        const output = await env.BLOBS.get(status!.outputKey, {
+          range: { offset: cursor, length: take },
+        });
+        if (output) return new Uint8Array(await output.arrayBuffer());
+        throw new Error("completed output is missing from R2");
+      }
+
+      if (Date.now() - lastStatusCheck > 1000) {
+        lastStatusCheck = Date.now();
+        status = (await readStatus(stub)) ?? status;
+      }
+      await sleep(350);
+    }
+  };
+
+  const body = new ReadableStream<Uint8Array>({
+    async pull(controller) {
+      if (cursor >= end) {
+        controller.close();
+        return;
+      }
+      try {
+        const chunk = await readChunk();
+        controller.enqueue(chunk);
+        cursor += chunk.length;
+      } catch (error) {
+        controller.error(error);
+      }
+    },
+  });
+
+  const headers = new Headers();
+  headers.set("content-type", status.media.mime);
+  headers.set("accept-ranges", "bytes");
+  headers.set("cache-control", "private, max-age=0, must-revalidate");
+  headers.set("content-disposition", inlineContentDisposition(status.media.path ?? status.name));
+  if (range) {
+    headers.set("content-range", `bytes ${range.start}-${range.end}/${status.outputBytes}`);
+    headers.set("content-length", String(range.length));
+  } else {
+    headers.set("content-length", String(status.outputBytes));
+  }
+  return new Response(body, { status: range ? 206 : 200, headers });
 }
 
 async function downloadManifest(stub: DurableObjectStub, env: Env): Promise<Response> {
@@ -652,7 +775,7 @@ function parseTorrentRoute(
 ):
   | {
       id: string;
-      action: "start" | "pause" | "tick" | "download" | "manifest" | "trackers" | "cleanup" | "expire" | null;
+      action: "start" | "pause" | "tick" | "download" | "stream" | "manifest" | "trackers" | "cleanup" | "expire" | null;
     }
   | null {
   const parts = pathname.split("/").filter(Boolean);
@@ -663,7 +786,7 @@ function parseTorrentRoute(
   const action = parts.length === 4 ? parts[3] : null;
   if (
     action &&
-    !["start", "pause", "tick", "download", "manifest", "trackers", "cleanup", "expire"].includes(action)
+    !["start", "pause", "tick", "download", "stream", "manifest", "trackers", "cleanup", "expire"].includes(action)
   ) {
     return null;
   }
@@ -674,6 +797,7 @@ function parseTorrentRoute(
       | "pause"
       | "tick"
       | "download"
+      | "stream"
       | "manifest"
       | "trackers"
       | "cleanup"
@@ -694,6 +818,11 @@ function keyAllowed(key: string): boolean {
 function prefixAllowed(prefix: string): boolean {
   if (prefix === "") return true;
   return ALLOWED_PREFIXES.some((allowed) => allowed.startsWith(prefix));
+}
+
+function inlineContentDisposition(name: string): string {
+  const ascii = name.replace(/[^\x20-\x7e]/g, "_").replace(/["\\]/g, "_");
+  return `inline; filename="${ascii}"; filename*=UTF-8''${encodeURIComponent(name)}`;
 }
 
 function contentDisposition(name: string): string {
@@ -726,6 +855,7 @@ function apiDescription(env: Env): Record<string, unknown> {
       "POST /api/torrents/:infoHash/cleanup": "delete staging objects for a completed transfer",
       "POST /api/torrents/:infoHash/expire": "delete the output and manifest immediately",
       "GET /api/torrents/:infoHash/download": "stream the completed R2 object",
+      "GET /api/torrents/:infoHash/stream": "range-stream a single complete video/audio file",
       "GET /api/torrents/:infoHash/manifest": "download the JSON manifest",
       "DELETE /api/torrents/:infoHash": "delete the session and its R2 objects",
       "DELETE /api/all": "delete every task and every R2 object (destructive)",

@@ -29,6 +29,7 @@ import {
 import { announceTracker } from "../bittorrent/tracker";
 import { normalizeTrackerUrls } from "../bittorrent/tracker-url";
 import { estimateTaskCost, freeRetentionHours } from "../lib/pricing";
+import { mimeForPath } from "../lib/mime";
 import { makePeerId } from "../lib/peer-id";
 import {
   manifestObjectKey,
@@ -558,7 +559,8 @@ export class TorrentSession extends DurableObject<Env> {
       return;
     }
 
-    const queue = new PieceQueue(missingRows.map((row) => row.idx));
+    const ordered = this.isStreamableTask(task);
+    const queue = new PieceQueue(missingRows.map((row) => row.idx), !ordered);
     const claimed = new Set<number>();
     let bytesThisWave = 0;
     let verifiedThisWave = 0;
@@ -862,6 +864,26 @@ export class TorrentSession extends DurableObject<Env> {
         excess,
       );
     }
+  }
+
+  private isStreamableTask(task: TaskRow): boolean {
+    const selection = safeJson<StoredSelection>(task.selection_json);
+    if (!selection || selection.ranges.length !== 1) return false;
+    const range = selection.ranges[0];
+    const files = safeJsonArray<TorrentFile>(task.files_json);
+    const selected = files.filter(
+      (file) =>
+        !file.padding &&
+        Math.max(file.offset, range.start) <
+          Math.min(file.offset + file.length, range.start + range.length),
+    );
+    if (selected.length !== 1) return false;
+    const file = selected[0];
+    return (
+      range.start === file.offset &&
+      range.length === file.length &&
+      Boolean(mimeForPath(file.path))
+    );
   }
 
   private selectPeers(rows: PeerRow[], limit: number): PeerRow[] {
@@ -1410,6 +1432,19 @@ export class TorrentSession extends DurableObject<Env> {
         : true,
     }));
     const files = allFiles.slice(0, 1000);
+    const selectedFiles = allFiles.filter((file) => file.selected && !file.padding);
+    const singleRange =
+      selection && selection.ranges.length === 1 ? selection.ranges[0] : null;
+    const mediaFile =
+      singleRange && selectedFiles.length === 1 ? selectedFiles[0] : null;
+    const mediaMime = mediaFile ? mimeForPath(mediaFile.path) : null;
+    const mediaPlayable = Boolean(
+      mediaFile &&
+        mediaMime &&
+        singleRange &&
+        singleRange.start === mediaFile.offset &&
+        singleRange.length === mediaFile.length,
+    );
 
     const usage = {
       torrentBytes: task.torrent_bytes,
@@ -1463,6 +1498,11 @@ export class TorrentSession extends DurableObject<Env> {
       files,
       fileCount: allFiles.length,
       filesTruncated: allFiles.length > files.length,
+      media: {
+        playable: mediaPlayable,
+        mime: mediaPlayable ? mediaMime : null,
+        path: mediaFile?.path ?? null,
+      },
       trackers,
       selection,
       usage: {

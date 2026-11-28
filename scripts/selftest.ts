@@ -35,6 +35,8 @@ import {
 import { PieceQueue } from "../src/bittorrent/piece-queue";
 import { OutputReader, buildOutputRanges } from "../src/storage/output";
 import { estimateR2Storage, estimateTaskCost, freeRetentionHours } from "../src/lib/pricing";
+import { parseByteRange } from "../src/lib/range";
+import { mimeForPath, isMediaMime } from "../src/lib/mime";
 
 let passed = 0;
 
@@ -367,6 +369,31 @@ async function main(): Promise<void> {
     assertEqual(freeRetentionHours(3.33, 200_000_000_000, 48), 24, "200 GB / second day capped");
     assertEqual(freeRetentionHours(6.67, 100_000_000_000, 48), 48, "100 GB / two days fits");
     assertEqual(freeRetentionHours(10, 8_000_000, 24), 24, "small output keeps requested time");
+  });
+
+  await test("HTTP byte ranges for inline media", () => {
+    const full = parseByteRange("bytes=0-99", 1000);
+    assertEqual(full.range?.length, 100, "fixed range length");
+    assertEqual(full.range?.start, 0, "fixed range start");
+    assertEqual(full.range?.end, 99, "fixed range end");
+
+    const open = parseByteRange("bytes=900-", 1000);
+    assertEqual(open.range?.start, 900, "open range start");
+    assertEqual(open.range?.end, 999, "open range end");
+
+    const suffix = parseByteRange("bytes=-50", 1000);
+    assertEqual(suffix.range?.start, 950, "suffix range start");
+    assertEqual(suffix.range?.length, 50, "suffix range length");
+
+    assert(parseByteRange(null, 1000).range === null, "no range header");
+    assert(parseByteRange("bytes=0-1,3-4", 1000).invalid, "multi-range rejected");
+    assert(parseByteRange("bytes=1000-", 1000).invalid, "range past EOF rejected");
+
+    assertEqual(mimeForPath("movie.MP4"), "video/mp4", "mp4 mime");
+    assertEqual(mimeForPath("song.flac"), "audio/flac", "flac mime");
+    assertEqual(mimeForPath("archive.zip"), null, "non-media mime");
+    assert(isMediaMime("video/webm"), "video mime playable");
+    assert(!isMediaMime("application/octet-stream"), "non-media not playable");
   });
 
   console.log(`\n${passed} assertions passed.`);

@@ -20,6 +20,7 @@
 - Parses bencode, resolves HTTP(S) trackers, speaks the peer wire protocol, and verifies every piece with SHA-1.
 - Stages verified pieces in R2, then assembles the final object with resumable multipart upload.
 - Shows a live piece map, peers, transfer speed and time left.
+- Streams a single video/audio file inline while it downloads, using verified staging pieces; playback continues from the final R2 object after completion.
 - **Free-only mode** (on by default) estimates R2 storage-time, shows the latest free-tier pickup date, and deletes output files automatically at expiry.
 - Includes file selection for both `.torrent` and magnet sources, tracker management, R2 file management, and `DELETE /api/all`.
 
@@ -68,7 +69,7 @@ SQLite. Piece hashes are verified before a piece is staged to R2.
 
 ## Validation
 
-- `bun run scripts/selftest.ts` — 99 assertions.
+- `bun run scripts/selftest.ts` — 114 assertions.
 - A Debian 13.8.0 netinst subset (8,388,607 bytes) completed through a real
   swarm and its SHA-256 matched the same range from `cdimage.debian.org`.
 - Staging cleanup, free-tier expiry, `POST /expire`, `DELETE /api/all` and the

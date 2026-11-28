@@ -13,6 +13,14 @@
 - **Bitfield-less peers** are treated optimistically as having every piece; a missing piece may cause an idle timeout.
 - **Tracker compatibility:** private trackers may require cookies, passkeys, or a specific `User-Agent`; `announce-list` tiers are flattened; no scrape.
 
+### Playback
+
+- **Sequential playback only.** Media pieces are downloaded in ascending order; seeking far ahead can wait or time out.
+- **Single complete file only.** Multi-file selections, byte-range selections, and trimmed files are not playable; no transcoding/HLS.
+- **Codec support is the browser's.** MKV/HEVC/AV1 may not play; the UI offers the raw stream URL.
+- **Each piece read/seek is an R2 Class B GET.** Range streaming does not add egress cost, but it does add read operations.
+- Staging cleanup happens after completion; an active player falls back to the completed R2 object.
+
 ### Platform / storage
 
 - **R2 part alignment:** one piece is not one part. The 5 MiB minimum and uniform-part rule are handled by staging + 8 MiB finalization parts.

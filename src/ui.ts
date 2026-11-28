@@ -452,6 +452,21 @@ export const UI_HTML = String.raw`<!doctype html>
     max-width: 80ch;
   }
 
+  .media {
+    margin-top: 12px;
+    border: 1px solid var(--ink);
+    background: var(--dark);
+  }
+  .media video { display: block; width: 100%; max-height: 420px; background: #000; }
+  .media audio { display: block; width: 100%; padding: 12px; }
+  .media .stream-note {
+    margin: 0;
+    padding: 7px 10px;
+    color: rgba(228, 233, 228, .62);
+    font-size: 11.5px;
+  }
+  .media a { color: var(--paper); text-decoration-color: var(--line-strong); }
+
   .quota { margin-top: 8px; }
   .quota-head { display: flex; justify-content: space-between; gap: 12px; font-size: 12.5px; }
   .quota-bar { height: 10px; border: 1px solid var(--line); background: #0f141d; margin: 6px 0 12px; }
@@ -639,6 +654,7 @@ export const UI_HTML = String.raw`<!doctype html>
         <div id="stats" class="readout"></div>
         <div id="actions" class="button-row"></div>
         <p id="error" class="error hidden" role="alert"></p>
+        <div id="media" class="media hidden"></div>
 
         <details class="drawer">
           <summary>Files in this torrent</summary>
@@ -1218,6 +1234,33 @@ export const UI_HTML = String.raw`<!doctype html>
 
     setError(t.lastError || "");
 
+    var media = $("media");
+    var canPlay =
+      !t.outputDeleted &&
+      t.media &&
+      t.media.playable &&
+      (t.status === "downloading" || t.status === "finalizing" || t.status === "completed");
+    if (canPlay) {
+      var stream = "/api/torrents/" + encodeURIComponent(t.id) + "/stream";
+      var mime = String(t.media.mime || "");
+      var player = mime.indexOf("video/") === 0
+        ? '<video controls preload="metadata" src="' + esc(stream) + '"></video>'
+        : (mime.indexOf("audio/") === 0
+          ? '<audio controls preload="metadata" src="' + esc(stream) + '"></audio>'
+          : "");
+      if (player) {
+        media.innerHTML = player +
+          '<p class="stream-note">Streams from downloaded pieces. Seeking ahead may wait. Codec not supported? <a href="' + esc(stream) + '" target="_blank" rel="noreferrer">Open the stream directly</a>.</p>';
+        media.classList.remove("hidden");
+      } else {
+        media.innerHTML = "";
+        media.classList.add("hidden");
+      }
+    } else {
+      media.innerHTML = "";
+      media.classList.add("hidden");
+    }
+
     $("files").innerHTML = ((t.files || []).map(function (f) {
       var stateText = f.padding ? "padding, not written" : (f.selected === false ? "not included" : "included");
       return '<li><span class="file-path">' + esc(f.path) + '</span> <span class="muted">' +
@@ -1387,6 +1430,8 @@ export const UI_HTML = String.raw`<!doctype html>
     $("actions").innerHTML = "";
     $("files").innerHTML = "";
     $("trackersList").innerHTML = "";
+    $("media").innerHTML = "";
+    $("media").classList.add("hidden");
     $("cost").innerHTML = "";
     $("costSummary").textContent = "Estimated cost";
     $("costFootnote").classList.remove("hidden");

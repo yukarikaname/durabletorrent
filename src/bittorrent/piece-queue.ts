@@ -8,9 +8,13 @@
 export class PieceQueue {
   private main: number[];
   private deferred: number[] = [];
+  private readonly ordered: boolean;
 
-  constructor(indices: number[]) {
-    this.main = shuffle([...indices]);
+  constructor(indices: number[], shuffle = true) {
+    this.ordered = !shuffle;
+    this.main = shuffle
+      ? shuffleValues([...indices])
+      : [...indices].sort((a, b) => b - a);
   }
 
   get size(): number {
@@ -22,7 +26,9 @@ export class PieceQueue {
     for (let attempts = 0; attempts < 128; attempts++) {
       if (this.main.length === 0) {
         if (this.deferred.length === 0) return null;
-        this.main = this.deferred;
+        this.main = this.ordered
+          ? [...this.deferred].sort((a, b) => b - a)
+          : this.deferred;
         this.deferred = [];
         continue;
       }
@@ -41,7 +47,7 @@ export class PieceQueue {
   }
 }
 
-function shuffle<T>(values: T[]): T[] {
+function shuffleValues<T>(values: T[]): T[] {
   for (let i = values.length - 1; i > 0; i--) {
     const j = Math.floor(Math.random() * (i + 1));
     const tmp = values[i];

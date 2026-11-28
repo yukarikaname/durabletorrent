@@ -61,6 +61,7 @@ POST   /api/torrents/:infoHash/trackers  { "urls": ["https://..."] }
 POST   /api/torrents/:infoHash/cleanup   delete staging for a completed transfer
 POST   /api/torrents/:infoHash/expire    delete the output and manifest now
 GET    /api/torrents/:infoHash/download
+GET    /api/torrents/:infoHash/stream    range-stream a single video/audio file
 GET    /api/torrents/:infoHash/manifest
 DELETE /api/torrents/:infoHash        delete the session and its R2 objects
 DELETE /api/all                       delete every task and every R2 object
@@ -78,7 +79,7 @@ Reads are public:
 
 - the UI at `/`
 - `GET /api`, `GET /api/torrents/:id`, `GET /api/torrents/:id?bits=1`
-- `GET /api/torrents/:id/download`, `GET /api/torrents/:id/manifest`
+- `GET /api/torrents/:id/download`, `GET /api/torrents/:id/stream`, `GET /api/torrents/:id/manifest`
 - `GET /api/files`, `GET /api/files/object`, `GET /api/cost`
 
 Every mutation requires an admin token:
@@ -95,6 +96,27 @@ The UI's **Admin token for changes** box stores the token in `localStorage` and
 attaches the header. Read-only visitors see the piece map, status, files and
 downloads, but the start/pause/delete/tracker controls are disabled. If
 `API_TOKEN` is not configured, mutations are open.
+
+### Inline playback
+
+The UI shows a `<video>` or `<audio>` player when the selection is **exactly
+one complete, non-padding media file**. The player uses
+`GET /api/torrents/:id/stream`, which supports one HTTP `Range` request at a
+time.
+
+- Reads are public, like downloads.
+- Playback starts while the task is downloading: the stream reads verified
+  staging pieces and waits for the next piece to arrive.
+- For media selections, pieces are downloaded in ascending order so the player
+  can buffer from the beginning. Seeking far ahead can wait or time out.
+- After completion, the stream falls back to the final R2 output object; staging
+  cleanup does not interrupt an active player.
+- `Range` returns `206`; no range returns `200`.
+- Multi-file selections, byte-range selections, and selections that trim a file
+  are not playable because the output is a concatenated/partial object.
+- No transcoding/HLS: codec support depends on the browser. A direct stream
+  link is shown as a fallback.
+- Expired output returns `410`, and the player is hidden.
 
 ### Free-only safeguards
 
@@ -249,7 +271,7 @@ bun run scripts/selftest.ts
 
 It covers bencode, torrent parsing, info hash, file/range selection, bitfield order, tracker compact peers, announce URL encoding, handshake/message framing, BEP 10 bit, piece queue, SHA-1, output-range trimming, and the cost helper.
 
-Current result: **99 assertions passed**.
+Current result: **114 assertions passed**.
 
 ### Real download check
 
