@@ -37,6 +37,7 @@ import { OutputReader, buildOutputRanges } from "../src/storage/output";
 import { estimateR2Storage, estimateTaskCost, freeRetentionHours } from "../src/lib/pricing";
 import { parseByteRange } from "../src/lib/range";
 import { mimeForPath, isMediaMime } from "../src/lib/mime";
+import { hexBitmapHasBit } from "../src/lib/bitmap";
 
 let passed = 0;
 
@@ -394,6 +395,17 @@ async function main(): Promise<void> {
     assertEqual(mimeForPath("archive.zip"), null, "non-media mime");
     assert(isMediaMime("video/webm"), "video mime playable");
     assert(!isMediaMime("application/octet-stream"), "non-media not playable");
+  });
+
+  await test("hex bitmaps gate staging reads", () => {
+    assertEqual(hexBitmapHasBit("80", 0), true, "MSB piece 0 set");
+    assertEqual(hexBitmapHasBit("80", 1), false, "second bit clear");
+    assertEqual(hexBitmapHasBit("01", 7), true, "LSB of first byte is piece 7");
+    assertEqual(hexBitmapHasBit("0002", 14), true, "bit in the next byte");
+    assertEqual(hexBitmapHasBit("0002", 15), false, "unset neighbour");
+    assertEqual(hexBitmapHasBit(undefined, 0), null, "missing bitmap is unknown");
+    assertEqual(hexBitmapHasBit("zz", 0), null, "malformed bitmap is unknown");
+    assertEqual(hexBitmapHasBit("80", 8), null, "short bitmap is unknown");
   });
 
   console.log(`\n${passed} assertions passed.`);

@@ -105,10 +105,18 @@ one complete, non-padding media file**. The player uses
 time.
 
 - Reads are public, like downloads.
+- The player appears only after at least one piece is verified. Calling
+  `/stream` before that returns `409` instead of holding the request open.
 - Playback starts while the task is downloading: the stream reads verified
   staging pieces and waits for the next piece to arrive.
+- The first chunk is prefetched before headers are sent. If the requested range
+  is not downloaded yet, the endpoint returns `409` rather than a `206` whose
+  body later errors.
+- Later gaps wait up to 30 seconds. Seeking far ahead can still time out.
+- R2 reads are gated by the Durable Object's verified bitmap, so missing
+  staging pieces do not cause repeated 404 probes.
 - For media selections, pieces are downloaded in ascending order so the player
-  can buffer from the beginning. Seeking far ahead can wait or time out.
+  can buffer from the beginning.
 - After completion, the stream falls back to the final R2 output object; staging
   cleanup does not interrupt an active player.
 - `Range` returns `206`; no range returns `200`.
@@ -280,7 +288,7 @@ bun run scripts/selftest.ts
 
 It covers bencode, torrent parsing, info hash, file/range selection, bitfield order, tracker compact peers, announce URL encoding, handshake/message framing, BEP 10 bit, piece queue, SHA-1, output-range trimming, and the cost helper.
 
-Current result: **114 assertions passed**.
+Current result: **122 assertions passed**.
 
 ### Real download check
 

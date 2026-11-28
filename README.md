@@ -69,7 +69,7 @@ SQLite. Piece hashes are verified before a piece is staged to R2.
 
 ## Validation
 
-- `bun run scripts/selftest.ts` — 114 assertions.
+- `bun run scripts/selftest.ts` — 122 assertions.
 - A Debian 13.8.0 netinst subset (8,388,607 bytes) completed through a real
   swarm and its SHA-256 matched the same range from `cdimage.debian.org`.
 - Staging cleanup, free-tier expiry, `POST /expire`, `DELETE /api/all` and the

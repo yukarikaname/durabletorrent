@@ -16,6 +16,7 @@ import { normalizeTrackerUrls } from "./bittorrent/tracker-url";
 import { makePeerId } from "./lib/peer-id";
 import { estimateR2Storage, PRICING_AS_OF } from "./lib/pricing";
 import { parseByteRange } from "./lib/range";
+import { hexBitmapHasBit } from "./lib/bitmap";
 import { UI_HTML } from "./ui";
 
 export { TorrentSession } from "./do/TorrentSession";
@@ -34,6 +35,7 @@ interface TorrentStatus {
   totalLength: number;
   selection?: { ranges: Array<{ start: number; length: number }> };
   media?: { playable: boolean; mime: string | null; path: string | null };
+  verifiedBitmap?: string;
   progress: number;
   verifiedBytes: number;
   wantedBytes: number;
@@ -411,7 +413,7 @@ async function streamObject(
   env: Env,
   request: Request,
 ): Promise<Response> {
-  let status = await readStatus(stub);
+  let status = await readStatus(stub, true);
   if (!status) return json({ error: "torrent session not found" }, 404);
   if (!status.media?.playable || !status.media.mime) {
     return json(
@@ -424,6 +426,15 @@ async function streamObject(
   }
   if (status.status === "paused" || status.status === "failed") {
     return json({ error: "transfer is not active", status: status.status }, 409);
+  }
+  if (status.status !== "completed" && status.verifiedBytes === 0) {
+    return json(
+      {
+        error: "no verified pieces yet; playback starts after the first pieces are downloaded",
+        status: status.status,
+      },
+      409,
+    );
   }
 
   const parsed = parseByteRange(request.headers.get("range"), status.outputBytes);
@@ -442,7 +453,6 @@ async function streamObject(
   const pieceLength = status.pieceLength;
   const pieceCount = status.pieceCount;
   const totalLength = status.totalLength;
-  const deadline = Date.now() + 120_000;
   let cursor = start;
   let lastStatusCheck = 0;
 
@@ -457,9 +467,12 @@ async function streamObject(
     const pieceSize = Math.min(pieceLength, totalLength - pieceIndex * pieceLength);
     const take = Math.min(want, pieceSize - inPiece);
     const key = stagingPieceKey(status!.id, pieceIndex, pieceCount);
+    // Bound each gap, not the whole response: a long video must be able to
+    // stream for hours without hitting a single global deadline.
+    const waitUntil = Date.now() + 30_000;
 
     while (true) {
-      if (Date.now() > deadline) {
+      if (Date.now() > waitUntil) {
         throw new Error("timed out waiting for the next piece");
       }
       if (status!.outputDeleted) throw new Error("the output files expired");
@@ -467,11 +480,8 @@ async function streamObject(
         throw new Error("transfer is no longer active");
       }
 
-      const staged = await env.BLOBS.get(key, {
-        range: { offset: inPiece, length: take },
-      });
-      if (staged) return new Uint8Array(await staged.arrayBuffer());
-
+      // Once complete, read the assembled object directly. Staging may
+      // already be gone, so probing it first would only generate 404s.
       if (status!.status === "completed" && status!.outputKey) {
         const output = await env.BLOBS.get(status!.outputKey, {
           range: { offset: cursor, length: take },
@@ -480,16 +490,48 @@ async function streamObject(
         throw new Error("completed output is missing from R2");
       }
 
+      // The DO bitmap is flushed every few pieces, so it can lag briefly.
+      // Only skip the R2 probe when the bitmap explicitly says "not verified";
+      // a missing bitmap still falls back to probing.
+      const verified = hexBitmapHasBit(status!.verifiedBitmap, pieceIndex);
+      if (verified !== false) {
+        const staged = await env.BLOBS.get(key, {
+          range: { offset: inPiece, length: take },
+        });
+        if (staged) return new Uint8Array(await staged.arrayBuffer());
+      }
+
       if (Date.now() - lastStatusCheck > 1000) {
         lastStatusCheck = Date.now();
-        status = (await readStatus(stub)) ?? status;
+        status = (await readStatus(stub, true)) ?? status;
       }
       await sleep(350);
     }
   };
 
+  // Fetch the first chunk before sending headers. If the requested range is
+  // not downloaded yet, return a clean 409 instead of a 206 whose body later
+  // errors after the player has already committed.
+  let firstChunk: Uint8Array;
+  try {
+    firstChunk = await readChunk();
+  } catch (error) {
+    return json(
+      { error: error instanceof Error ? error.message : String(error) },
+      409,
+    );
+  }
+  cursor += firstChunk.length;
+
+  let pending: Uint8Array | null = firstChunk;
   const body = new ReadableStream<Uint8Array>({
     async pull(controller) {
+      if (pending) {
+        const chunk = pending;
+        pending = null;
+        controller.enqueue(chunk);
+        return;
+      }
       if (cursor >= end) {
         controller.close();
         return;
@@ -543,8 +585,13 @@ async function downloadManifest(stub: DurableObjectStub, env: Env): Promise<Resp
   return new Response(object.body, { headers });
 }
 
-async function readStatus(stub: DurableObjectStub): Promise<TorrentStatus | null> {
-  const response = await stub.fetch("https://do.internal/status");
+async function readStatus(
+  stub: DurableObjectStub,
+  withBits = false,
+): Promise<TorrentStatus | null> {
+  const response = await stub.fetch(
+    withBits ? "https://do.internal/status?bits=1" : "https://do.internal/status",
+  );
   if (!response.ok) return null;
   return (await response.json()) as TorrentStatus;
 }

@@ -15,10 +15,10 @@
 
 ### Playback
 
-- **Sequential playback only.** Media pieces are downloaded in ascending order; seeking far ahead can wait or time out.
+- **Sequential playback only.** Media pieces are downloaded in ascending order. The player appears after the first pieces are verified; seeking far ahead can wait up to 30 seconds or return `409`.
 - **Single complete file only.** Multi-file selections, byte-range selections, and trimmed files are not playable; no transcoding/HLS.
 - **Codec support is the browser's.** MKV/HEVC/AV1 may not play; the UI offers the raw stream URL.
-- **Each piece read/seek is an R2 Class B GET.** Range streaming does not add egress cost, but it does add read operations.
+- **Each piece read/seek is an R2 Class B GET.** The DO verified bitmap prevents probing pieces that are not downloaded, so a waiting player does not generate repeated 404s. Range streaming does not add egress cost, but it does add read operations.
 - Staging cleanup happens after completion; an active player falls back to the completed R2 object.
 
 ### Platform / storage

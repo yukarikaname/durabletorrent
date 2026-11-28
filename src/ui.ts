@@ -1240,7 +1240,9 @@ export const UI_HTML = String.raw`<!doctype html>
       !t.outputDeleted &&
       t.media &&
       t.media.playable &&
-      (t.status === "downloading" || t.status === "finalizing" || t.status === "completed");
+      (t.status === "completed" ||
+        ((t.status === "downloading" || t.status === "finalizing") && t.verifiedBytes > 0));
+    var mediaSrc = "";
     if (canPlay) {
       var stream = "/api/torrents/" + encodeURIComponent(t.id) + "/stream";
       var mime = String(t.media.mime || "");
@@ -1250,16 +1252,21 @@ export const UI_HTML = String.raw`<!doctype html>
           ? '<audio controls preload="metadata" src="' + esc(stream) + '"></audio>'
           : "");
       if (player) {
-        media.innerHTML = player +
-          '<p class="stream-note">Streams from downloaded pieces. Seeking ahead may wait. Codec not supported? <a href="' + esc(stream) + '" target="_blank" rel="noreferrer">Open the stream directly</a>.</p>';
+        mediaSrc = stream;
+        if (media.getAttribute("data-src") !== mediaSrc) {
+          media.innerHTML = player +
+            '<p class="stream-note">Starts after the first pieces are verified. Seeking ahead may wait. Codec not supported? <a href="' + esc(stream) + '" target="_blank" rel="noreferrer">Open the stream directly</a>.</p>';
+        }
+      }
+    }
+    if (media.getAttribute("data-src") !== mediaSrc) {
+      media.setAttribute("data-src", mediaSrc);
+      if (mediaSrc) {
         media.classList.remove("hidden");
       } else {
         media.innerHTML = "";
         media.classList.add("hidden");
       }
-    } else {
-      media.innerHTML = "";
-      media.classList.add("hidden");
     }
 
     $("files").innerHTML = ((t.files || []).map(function (f) {
@@ -1432,6 +1439,7 @@ export const UI_HTML = String.raw`<!doctype html>
     $("files").innerHTML = "";
     $("trackersList").innerHTML = "";
     $("media").innerHTML = "";
+    $("media").removeAttribute("data-src");
     $("media").classList.add("hidden");
     $("cost").innerHTML = "";
     $("costSummary").textContent = "Estimated cost";
