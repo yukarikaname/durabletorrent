@@ -591,7 +591,8 @@ export const UI_HTML = String.raw`<!doctype html>
         <label class="check">
           <input id="freeOnly" type="checkbox" checked>
           <span><strong>Free-only safeguards</strong><br>
-          Up to 4 peers, 4,096 pieces, 2 GiB output, 9 GiB R2 bucket budget.</span>
+          Up to 4 peers, 4,096 pieces, and a 9 GiB R2 bucket budget. Output is
+          bounded by the bucket budget, not a fixed 2 GiB cap.</span>
         </label>
         <p class="note">Magnet metadata uses BEP 9 over TCP. Workers has no DHT or UDP tracker support, so a magnet needs an HTTP(S) tracker.</p>
         <div class="calc">
@@ -1358,7 +1359,7 @@ export const UI_HTML = String.raw`<!doctype html>
             '<span class="quota-label">current bucket at this pace</span></div>' +
         '</div>' +
         '<p class="note">' + expiryText + ' R2 bills the average of the <strong>daily peak</strong>; any part of a day counts as one day, so a 200 GB file for one hour is not prorated by the hour. ' +
-        'Free-only caps: 2 GiB output, 4 GiB per wave, 4,096 selected pieces, 4 peers. ' +
+        'Free-only caps: 4 GiB per wave, 4,096 selected pieces, 4 peers, 9 GiB bucket budget. ' +
         'This is a conservative estimate, not a bill.</p>' +
       '</div>';
   }

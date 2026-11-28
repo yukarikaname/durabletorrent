@@ -125,7 +125,7 @@ when the flag is absent. It applies conservative caps:
 
 | Resource | Free-only cap |
 |---|---|
-| Output per task | 2 GiB |
+| Output per task | bounded by the 9 GiB bucket budget (about 4.5 GiB with staging) |
 | Selected pieces per task | 4,096 |
 | Total pieces in the torrent | 20,000 |
 | Piece length | 2 MiB |
@@ -133,6 +133,11 @@ when the flag is absent. It applies conservative caps:
 | Verified bytes per wave | 4 MiB |
 | R2 bucket usage before a new task | 9 GiB safety budget |
 | Automatic retention | 1–720 hours, default 720; free allowance caps it |
+
+The 9 GiB bucket budget is a peak-storage guard, not a Cloudflare billing
+tier. 9 GiB is about 9.66 GB, deliberately just under the 10 GB free
+allowance; 10 GiB would be 10.74 GB. It also leaves room for the torrent file,
+manifest, concurrent tasks, and the staging/output overlap.
 
 **R2 is billed in GB-month, not by instantaneous GB or by the hour.** Cloudflare
 calculates a GB-month from the average of the **daily peak** storage over the
@@ -181,12 +186,16 @@ The UI shows a quota bar instead of the itemised cost table:
 This is a safety policy, not a billing guarantee. Cloudflare's free allowances
 are account-wide and include Workers requests, Durable Object requests/duration,
 SQLite rows, and R2 Class A/B operations; there is no global ledger in this PoC.
-The R2 storage check and expiry are the concrete quotas enforced per task. The
-2 GiB output cap is deliberately lower than the billing example because staging
-and the final output coexist; a 200 GB task needs `freeOnly=0` and is **not**
-guaranteed to stay inside the free allowance with this staging design. Turn the
-toggle off (or send `freeOnly=0`) to bypass the per-task caps; doing so requires
-the admin token.
+The R2 storage check and expiry are the concrete quotas enforced per task.
+
+There is **no fixed per-task output cap** in free-only mode. R2 is billed by
+GB-month, so a task's size is bounded by the 9 GiB bucket safety budget (which
+reserves two copies for staging and the final output) and by the retention
+calculation. With an empty bucket this allows about 4.5 GiB of output. Staging
+and the final output coexist briefly, so a much larger task still needs
+`freeOnly=0` and is **not** guaranteed to stay inside the free allowance with
+this staging design. Turn the toggle off (or send `freeOnly=0`) to bypass the
+per-task caps; doing so requires the admin token.
 
 ---
 

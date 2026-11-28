@@ -237,11 +237,6 @@ export class TorrentSession extends DurableObject<Env> {
           `free-only mode allows piece lengths up to ${FREE_LIMITS.maxPieceLength} bytes, this torrent uses ${meta.pieceLength}`,
         );
       }
-      if (resolved.outputBytes > FREE_LIMITS.maxOutputBytes) {
-        throw new Error(
-          `free-only mode allows output up to ${FREE_LIMITS.maxOutputBytes} bytes, this selection is ${resolved.outputBytes}`,
-        );
-      }
       const bucketUsage = await this.r2UsageBytes();
       // Staging and the final output can coexist until cleanup, so reserve two
       // copies of the output inside the safety budget.

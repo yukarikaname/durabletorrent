@@ -80,7 +80,6 @@ export const FAKE_LISTEN_PORT = 6881;
 export const FREE_LIMITS = {
   maxTotalPieces: 20_000,
   maxWantedPieces: 4_096,
-  maxOutputBytes: 2 * 1024 ** 3,
   maxPieceLength: 2 * 1024 ** 2,
   maxPeers: 4,
   maxWaveBytes: 4 * 1024 ** 2,
