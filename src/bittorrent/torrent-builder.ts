@@ -12,10 +12,7 @@ export function buildTorrentFromInfo(infoBytes: Uint8Array, trackers: string[]):
   const chunks: Uint8Array[] = [asciiBytes("d")];
 
   if (trackers.length > 0) {
-    chunks.push(
-      asciiBytes("8:announce"),
-      encodeBencode(asciiBytes(trackers[0])),
-    );
+    chunks.push(asciiBytes("8:announce"), encodeBencode(asciiBytes(trackers[0])));
   }
 
   const announceList: BencodeValue[] = trackers.map((tracker) => [asciiBytes(tracker)]);

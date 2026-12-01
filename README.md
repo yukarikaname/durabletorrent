@@ -69,6 +69,8 @@ SQLite. Piece hashes are verified before a piece is staged to R2.
 
 ## Validation
 
+- `npm run format` — format supported project files with Prettier.
+- `npm run format:check` — verify formatting without changing files.
 - `bun run scripts/selftest.ts` — 122 assertions.
 - A Debian 13.8.0 netinst subset (8,388,607 bytes) completed through a real
   swarm and its SHA-256 matched the same range from `cdimage.debian.org`.

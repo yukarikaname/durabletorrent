@@ -7,12 +7,7 @@
  */
 import { asciiBytes, bytesEqual, concatBytes, fromHex, readU32, toHex } from "../src/lib/bytes";
 import { sha1Bytes, sha1Hex } from "../src/lib/hash";
-import {
-  asDict,
-  decodeBencode,
-  encodeBencode,
-  type BencodeValue,
-} from "../src/bittorrent/bencode";
+import { asDict, decodeBencode, encodeBencode, type BencodeValue } from "../src/bittorrent/bencode";
 import { BitField } from "../src/bittorrent/bitfield";
 import { parseTorrent, pieceLengthAt } from "../src/bittorrent/torrent";
 import { resolveSelection } from "../src/bittorrent/selection";
@@ -48,7 +43,9 @@ function assert(condition: unknown, message: string): asserts condition {
 
 function assertEqual<T>(actual: T, expected: T, message: string): void {
   if (actual !== expected) {
-    throw new Error(`ASSERTION FAILED: ${message} (expected ${String(expected)}, got ${String(actual)})`);
+    throw new Error(
+      `ASSERTION FAILED: ${message} (expected ${String(expected)}, got ${String(actual)})`,
+    );
   }
   passed++;
 }
@@ -220,9 +217,24 @@ async function main(): Promise<void> {
 
   await test("tracker compact peers and private address filtering", () => {
     const compact = new Uint8Array([
-      1, 2, 3, 4, 0x1a, 0xe1, // 1.2.3.4:6881
-      8, 8, 8, 8, 0x00, 0x50, // 8.8.8.8:80
-      10, 0, 0, 1, 0x1a, 0xe1, // private, filtered
+      1,
+      2,
+      3,
+      4,
+      0x1a,
+      0xe1, // 1.2.3.4:6881
+      8,
+      8,
+      8,
+      8,
+      0x00,
+      0x50, // 8.8.8.8:80
+      10,
+      0,
+      0,
+      1,
+      0x1a,
+      0xe1, // private, filtered
     ]);
     const peers = parseCompactPeers(compact);
     assertEqual(peers.length, 2, "public peers only");
@@ -267,7 +279,10 @@ async function main(): Promise<void> {
       left: 900,
       event: "started",
     });
-    assert(url.startsWith("http://tracker.example/announce?passkey=abc&"), "existing query preserved");
+    assert(
+      url.startsWith("http://tracker.example/announce?passkey=abc&"),
+      "existing query preserved",
+    );
     assert(url.includes("info_hash=%00%FF%41"), "info hash encoding");
     assert(url.includes("compact=1"), "compact flag");
     assert(url.includes("event=started"), "event flag");
@@ -288,8 +303,22 @@ async function main(): Promise<void> {
     const frame = parseFrame(request);
     assertEqual(frame.id, MessageId.Request, "request message id");
     assertEqual(frame.payload.length, 12, "request payload length");
-    assertEqual((frame.payload[0] << 24) | (frame.payload[1] << 16) | (frame.payload[2] << 8) | frame.payload[3], 7, "piece index");
-    assertEqual((frame.payload[4] << 24) | (frame.payload[5] << 16) | (frame.payload[6] << 8) | frame.payload[7], 16384, "block begin");
+    assertEqual(
+      (frame.payload[0] << 24) |
+        (frame.payload[1] << 16) |
+        (frame.payload[2] << 8) |
+        frame.payload[3],
+      7,
+      "piece index",
+    );
+    assertEqual(
+      (frame.payload[4] << 24) |
+        (frame.payload[5] << 16) |
+        (frame.payload[6] << 8) |
+        frame.payload[7],
+      16384,
+      "block begin",
+    );
   });
 
   await test("BEP 10 extended protocol bit is set only when requested", () => {
@@ -325,14 +354,7 @@ async function main(): Promise<void> {
       { start: 2, length: 5 },
       { start: 8, length: 2 },
     ]);
-    const reader = new OutputReader(
-      fakeBucket(pieces),
-      "a".repeat(40),
-      3,
-      4,
-      10,
-      ranges,
-    );
+    const reader = new OutputReader(fakeBucket(pieces), "a".repeat(40), 3, 4, 10, ranges);
     assertEqual(reader.outputBytes, 7, "output byte count");
 
     const out: number[] = [];

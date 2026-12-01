@@ -12,9 +12,7 @@ export class PieceQueue {
 
   constructor(indices: number[], shuffle = true) {
     this.ordered = !shuffle;
-    this.main = shuffle
-      ? shuffleValues([...indices])
-      : [...indices].sort((a, b) => b - a);
+    this.main = shuffle ? shuffleValues([...indices]) : [...indices].sort((a, b) => b - a);
   }
 
   get size(): number {
@@ -26,9 +24,7 @@ export class PieceQueue {
     for (let attempts = 0; attempts < 128; attempts++) {
       if (this.main.length === 0) {
         if (this.deferred.length === 0) return null;
-        this.main = this.ordered
-          ? [...this.deferred].sort((a, b) => b - a)
-          : this.deferred;
+        this.main = this.ordered ? [...this.deferred].sort((a, b) => b - a) : this.deferred;
         this.deferred = [];
         continue;
       }

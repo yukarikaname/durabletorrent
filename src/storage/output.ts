@@ -55,10 +55,7 @@ export class OutputReader {
     const absolute = range.start + localOffset;
     const pieceIndex = Math.floor(absolute / this.pieceLength);
     const offsetInPiece = absolute - pieceIndex * this.pieceLength;
-    const pieceSize = Math.min(
-      this.pieceLength,
-      this.totalLength - pieceIndex * this.pieceLength,
-    );
+    const pieceSize = Math.min(this.pieceLength, this.totalLength - pieceIndex * this.pieceLength);
 
     const take = Math.min(maxLength, range.length - localOffset, pieceSize - offsetInPiece);
     if (take <= 0) throw new Error("computed a non-positive output read length");

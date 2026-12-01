@@ -9,12 +9,7 @@
  */
 
 export type TaskStatus =
-  | "queued"
-  | "downloading"
-  | "finalizing"
-  | "completed"
-  | "paused"
-  | "failed";
+  "queued" | "downloading" | "finalizing" | "completed" | "paused" | "failed";
 
 export type PieceState = "missing" | "inflight" | "verified";
 

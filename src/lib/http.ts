@@ -35,7 +35,10 @@ export async function readStreamCapped(
   return out;
 }
 
-export async function readRequestBodyCapped(request: Request, maxBytes: number): Promise<Uint8Array> {
+export async function readRequestBodyCapped(
+  request: Request,
+  maxBytes: number,
+): Promise<Uint8Array> {
   const declared = request.headers.get("content-length");
   if (declared) {
     const length = Number.parseInt(declared, 10);

@@ -8,7 +8,11 @@ export function stagingPrefix(infoHashHex: string): string {
   return `staging/${infoHashHex}/`;
 }
 
-export function stagingPieceKey(infoHashHex: string, pieceIndex: number, pieceCount: number): string {
+export function stagingPieceKey(
+  infoHashHex: string,
+  pieceIndex: number,
+  pieceCount: number,
+): string {
   // Zero padding makes the staging prefix listable in piece order, which helps
   // when debugging a partial download in the dashboard.
   const width = Math.max(6, String(Math.max(0, pieceCount - 1)).length);

@@ -105,11 +105,17 @@ export function buildBitfield(bitfield: Uint8Array): Uint8Array {
 }
 
 export function buildRequest(index: number, begin: number, length: number): Uint8Array {
-  return buildMessage(MessageId.Request, concatBytes([u32Bytes(index), u32Bytes(begin), u32Bytes(length)]));
+  return buildMessage(
+    MessageId.Request,
+    concatBytes([u32Bytes(index), u32Bytes(begin), u32Bytes(length)]),
+  );
 }
 
 export function buildCancel(index: number, begin: number, length: number): Uint8Array {
-  return buildMessage(MessageId.Cancel, concatBytes([u32Bytes(index), u32Bytes(begin), u32Bytes(length)]));
+  return buildMessage(
+    MessageId.Cancel,
+    concatBytes([u32Bytes(index), u32Bytes(begin), u32Bytes(length)]),
+  );
 }
 
 /** Build a piece message. The PoC never uploads, but this is useful in tests. */
@@ -122,7 +128,8 @@ export function parseFrame(message: Uint8Array): ParsedFrame {
   if (message.length < 4) throw new Error("peer message is missing its length prefix");
   const length = readU32(message, 0);
   if (length === 0) throw new Error("keep-alive has no message id");
-  if (message.length !== 4 + length) throw new Error("peer message length does not match its payload");
+  if (message.length !== 4 + length)
+    throw new Error("peer message length does not match its payload");
   const body = message.subarray(4);
   return { id: body[0], payload: body.subarray(1) };
 }

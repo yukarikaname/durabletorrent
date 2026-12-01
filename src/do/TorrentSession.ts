@@ -10,7 +10,12 @@ import {
 } from "../lib/bytes";
 import { sha1Bytes } from "../lib/hash";
 import { FAKE_LISTEN_PORT, FREE_LIMITS, LIMITS } from "../lib/limits";
-import { parseTorrent, pieceLengthAt, type TorrentFile, type TorrentMeta } from "../bittorrent/torrent";
+import {
+  parseTorrent,
+  pieceLengthAt,
+  type TorrentFile,
+  type TorrentMeta,
+} from "../bittorrent/torrent";
 import {
   resolveSelection,
   type ResolvedSelection,
@@ -340,7 +345,10 @@ export class TorrentSession extends DurableObject<Env> {
   private handleStatus(url: URL): Response {
     const task = getTask(this.sql);
     if (!task) return json({ error: "torrent session not found" }, 404);
-    if (task.status === "completed" && (task.staging_cleaned === 0 || (task.output_key && task.expires_at))) {
+    if (
+      task.status === "completed" &&
+      (task.staging_cleaned === 0 || (task.output_key && task.expires_at))
+    ) {
       // Old tasks may still have staging objects or a pending expiry. Opening
       // the task schedules the one-shot work if no alarm is already pending.
       void this.ctx.storage
@@ -521,9 +529,7 @@ export class TorrentSession extends DurableObject<Env> {
       Date.now(),
     );
     const freeOnly = task.free_only === 1;
-    const peerLimit = freeOnly
-      ? Math.min(this.maxPeers, FREE_LIMITS.maxPeers)
-      : this.maxPeers;
+    const peerLimit = freeOnly ? Math.min(this.maxPeers, FREE_LIMITS.maxPeers) : this.maxPeers;
     const selected = this.selectPeers(peerRows, peerLimit);
     if (selected.length > 0) {
       this.sql.exec(
@@ -555,7 +561,10 @@ export class TorrentSession extends DurableObject<Env> {
     }
 
     const ordered = this.isStreamableTask(task);
-    const queue = new PieceQueue(missingRows.map((row) => row.idx), !ordered);
+    const queue = new PieceQueue(
+      missingRows.map((row) => row.idx),
+      !ordered,
+    );
     const claimed = new Set<number>();
     let bytesThisWave = 0;
     let verifiedThisWave = 0;
@@ -572,10 +581,7 @@ export class TorrentSession extends DurableObject<Env> {
           claimed.add(index);
           return {
             index,
-            length: Math.min(
-              task.piece_length,
-              task.total_length - index * task.piece_length,
-            ),
+            length: Math.min(task.piece_length, task.total_length - index * task.piece_length),
           };
         }
         return null;
@@ -630,19 +636,13 @@ export class TorrentSession extends DurableObject<Env> {
         if (!stored) {
           // A storage failure is not the peer's fault and must not consume the
           // piece's bad-data attempt budget.
-          this.sql.exec(
-            "UPDATE piece SET state='missing', peer=NULL WHERE idx=?",
-            index,
-          );
+          this.sql.exec("UPDATE piece SET state='missing', peer=NULL WHERE idx=?", index);
           claimed.delete(index);
           queue.release(index);
           return "storage-error";
         }
 
-        this.sql.exec(
-          "UPDATE task SET r2_put_ops=r2_put_ops+1 WHERE id=?",
-          task.id,
-        );
+        this.sql.exec("UPDATE task SET r2_put_ops=r2_put_ops+1 WHERE id=?", task.id);
 
         const now = Date.now();
         this.sql.exec(
@@ -727,7 +727,8 @@ export class TorrentSession extends DurableObject<Env> {
       fresh.id,
     );
 
-    if (fresh.status === "paused" || fresh.status === "completed" || fresh.status === "failed") return;
+    if (fresh.status === "paused" || fresh.status === "completed" || fresh.status === "failed")
+      return;
 
     if (state.verifiedPieces >= fresh.wanted_pieces) {
       await this.markFinalizing(fresh);
@@ -759,7 +760,11 @@ export class TorrentSession extends DurableObject<Env> {
   // Tracker / peer bookkeeping
   // ---------------------------------------------------------------------------
 
-  private async announceIfNeeded(task: TaskRow, deadline: number, verifiedBytes: number): Promise<void> {
+  private async announceIfNeeded(
+    task: TaskRow,
+    deadline: number,
+    verifiedBytes: number,
+  ): Promise<void> {
     const now = Date.now();
     const due = queryAll<TrackerRow>(
       this.sql,
@@ -774,10 +779,7 @@ export class TorrentSession extends DurableObject<Env> {
       if (Date.now() > deadline - 30_000) break;
       const event: "started" | undefined =
         task.announcements === 0 && announced === 0 ? "started" : undefined;
-      this.sql.exec(
-        "UPDATE task SET tracker_requests=tracker_requests+1 WHERE id=?",
-        task.id,
-      );
+      this.sql.exec("UPDATE task SET tracker_requests=tracker_requests+1 WHERE id=?", task.id);
       try {
         const response = await announceTracker({
           trackerUrl: tracker.url,
@@ -794,9 +796,10 @@ export class TorrentSession extends DurableObject<Env> {
         });
 
         // Do not wait a full 30-minute tracker interval if the swarm is empty.
-        const effectiveInterval = response.peers.length === 0
-          ? Math.min(response.interval * 1000, 5 * 60_000)
-          : response.interval * 1000;
+        const effectiveInterval =
+          response.peers.length === 0
+            ? Math.min(response.interval * 1000, 5 * 60_000)
+            : response.interval * 1000;
         const next = Date.now() + effectiveInterval;
         this.sql.exec(
           "UPDATE tracker SET last_announce=?, next_announce=?, fails=0, last_error=NULL WHERE url=?",
@@ -875,9 +878,7 @@ export class TorrentSession extends DurableObject<Env> {
     if (selected.length !== 1) return false;
     const file = selected[0];
     return (
-      range.start === file.offset &&
-      range.length === file.length &&
-      Boolean(mimeForPath(file.path))
+      range.start === file.offset && range.length === file.length && Boolean(mimeForPath(file.path))
     );
   }
 
@@ -962,8 +963,7 @@ export class TorrentSession extends DurableObject<Env> {
       return;
     }
 
-    const outputKey =
-      task.output_key ?? outputObjectKey(task.id, `${task.name}.bin`);
+    const outputKey = task.output_key ?? outputObjectKey(task.id, `${task.name}.bin`);
 
     let upload: R2MultipartUpload;
     let isNew = false;
@@ -984,9 +984,7 @@ export class TorrentSession extends DurableObject<Env> {
       );
     }
 
-    const parts: R2UploadedPart[] = isNew
-      ? []
-      : parseParts(task.multipart_parts_json);
+    const parts: R2UploadedPart[] = isNew ? [] : parseParts(task.multipart_parts_json);
     let cursor = isNew ? 0 : task.finalize_cursor;
     let partNumber = isNew ? 1 : task.finalize_part;
     if (cursor < 0 || cursor > task.output_bytes || partNumber < 1) {
@@ -1025,10 +1023,7 @@ export class TorrentSession extends DurableObject<Env> {
         if (need <= 0) break;
 
         const chunk = await reader.read(absolute, need);
-        this.sql.exec(
-          "UPDATE task SET r2_get_ops=r2_get_ops+1 WHERE id=?",
-          task.id,
-        );
+        this.sql.exec("UPDATE task SET r2_get_ops=r2_get_ops+1 WHERE id=?", task.id);
         partBuffer.set(chunk, fill);
         fill += chunk.length;
 
@@ -1058,11 +1053,7 @@ export class TorrentSession extends DurableObject<Env> {
       let effectiveHours = retainHours;
       if (task.free_only === 1) {
         const quota = await this.r2Quota(true);
-        effectiveHours = freeRetentionHours(
-          quota.remainingGbMonth,
-          task.output_bytes,
-          retainHours,
-        );
+        effectiveHours = freeRetentionHours(quota.remainingGbMonth, task.output_bytes, retainHours);
       }
       const expiresAt = now + effectiveHours * 3_600_000;
       this.sql.exec(
@@ -1322,9 +1313,7 @@ export class TorrentSession extends DurableObject<Env> {
   }
 
   private async expireOutput(task: TaskRow): Promise<void> {
-    const keys = [task.output_key, task.manifest_key].filter(
-      (key): key is string => Boolean(key),
-    );
+    const keys = [task.output_key, task.manifest_key].filter((key): key is string => Boolean(key));
     if (keys.length > 0) await this.env.BLOBS.delete(keys);
     this.sql.exec(
       "UPDATE task SET output_key=NULL, manifest_key=NULL, updated_at=? WHERE id=?",
@@ -1362,11 +1351,7 @@ export class TorrentSession extends DurableObject<Env> {
       return;
     }
 
-    if (
-      task.status === "queued" ||
-      task.status === "paused" ||
-      task.status === "failed"
-    ) {
+    if (task.status === "queued" || task.status === "paused" || task.status === "failed") {
       await this.ctx.storage.deleteAlarm();
       return;
     }
@@ -1428,17 +1413,15 @@ export class TorrentSession extends DurableObject<Env> {
     }));
     const files = allFiles.slice(0, 1000);
     const selectedFiles = allFiles.filter((file) => file.selected && !file.padding);
-    const singleRange =
-      selection && selection.ranges.length === 1 ? selection.ranges[0] : null;
-    const mediaFile =
-      singleRange && selectedFiles.length === 1 ? selectedFiles[0] : null;
+    const singleRange = selection && selection.ranges.length === 1 ? selection.ranges[0] : null;
+    const mediaFile = singleRange && selectedFiles.length === 1 ? selectedFiles[0] : null;
     const mediaMime = mediaFile ? mimeForPath(mediaFile.path) : null;
     const mediaPlayable = Boolean(
       mediaFile &&
-        mediaMime &&
-        singleRange &&
-        singleRange.start === mediaFile.offset &&
-        singleRange.length === mediaFile.length,
+      mediaMime &&
+      singleRange &&
+      singleRange.start === mediaFile.offset &&
+      singleRange.length === mediaFile.length,
     );
 
     const usage = {
@@ -1506,9 +1489,7 @@ export class TorrentSession extends DurableObject<Env> {
       },
       estimatedCost,
       pricingAsOf: estimatedCost.pricingAsOf,
-      ...(includeBits
-        ? { verifiedBitmap: toHex(toUint8Array(task.verified_bitmap)) }
-        : {}),
+      ...(includeBits ? { verifiedBitmap: toHex(toUint8Array(task.verified_bitmap)) } : {}),
     };
   }
 

@@ -1,4 +1,12 @@
-import { asBytes, asDict, asList, asNumber, asText, decodeBencode, type BencodeDict } from "./bencode";
+import {
+  asBytes,
+  asDict,
+  asList,
+  asNumber,
+  asText,
+  decodeBencode,
+  type BencodeDict,
+} from "./bencode";
 import { utf8String, toHex } from "../lib/bytes";
 import { LIMITS } from "../lib/limits";
 import { sha1Bytes } from "../lib/hash";
@@ -73,7 +81,9 @@ export async function parseTorrent(raw: Uint8Array): Promise<TorrentMeta> {
     throw new Error(`torrent has ${pieceCount} pieces, limit is ${LIMITS.maxPieces}`);
   }
 
-  const name = sanitizeName(asText(info.get("name.utf-8")) ?? asText(info.get("name")) ?? "unnamed");
+  const name = sanitizeName(
+    asText(info.get("name.utf-8")) ?? asText(info.get("name")) ?? "unnamed",
+  );
   const files = parseFiles(info, name);
   const totalLength = files.reduce((sum, file) => sum + file.length, 0);
   if (totalLength <= 0) throw new Error("torrent contains no payload bytes");
@@ -184,7 +194,10 @@ function parseTrackers(root: BencodeDict): string[] {
   return out;
 }
 
-export function pieceLengthAt(meta: Pick<TorrentMeta, "pieceLength" | "totalLength">, index: number): number {
+export function pieceLengthAt(
+  meta: Pick<TorrentMeta, "pieceLength" | "totalLength">,
+  index: number,
+): number {
   const start = index * meta.pieceLength;
   return Math.min(meta.pieceLength, meta.totalLength - start);
 }

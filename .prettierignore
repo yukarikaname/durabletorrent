@@ -1,0 +1,8 @@
+.git/
+node_modules/
+.cloudflare/
+.wrangler/
+dist/
+.dev.vars*
+package-lock.json
+bun.lock

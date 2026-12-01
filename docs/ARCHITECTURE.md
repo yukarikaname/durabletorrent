@@ -6,15 +6,15 @@ Protocol scope, Durable Object state, alarms, R2 assembly, memory limits, concur
 
 ### Protocol subset
 
-| Area | Implemented |
-|---|---|
+| Area               | Implemented                                                                                                                                                                   |
+| ------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `.torrent` parsing | bencode dictionary/list/integer/byte-string, `announce`, `announce-list`, `info_hash`, `piece length`, `pieces`, single-file and multi-file layouts, BEP 47 padding awareness |
-| Tracker | HTTP/HTTPS announce, compact IPv4 peers (BEP 23), non-compact fallback, `started` event, interval/failure backoff |
-| Peer handshake | 68-byte handshake, reserved bits, info-hash validation |
-| Peer messages | `choke` (0), `unchoke` (1), `interested` (2), `have` (4), `bitfield` (5), `request` (6), `piece` (7), keep-alive; ignores upload-related messages |
-| Verification | SHA-1 per piece with Web Crypto; failed pieces are requeued and bad peers are dropped |
-| Magnet | BEP 9 `ut_metadata` over BEP 10 extended messages; metadata SHA-1 checked against the magnet info hash |
-| Trackers | Add HTTP(S) trackers through the UI/API before or after task creation |
+| Tracker            | HTTP/HTTPS announce, compact IPv4 peers (BEP 23), non-compact fallback, `started` event, interval/failure backoff                                                             |
+| Peer handshake     | 68-byte handshake, reserved bits, info-hash validation                                                                                                                        |
+| Peer messages      | `choke` (0), `unchoke` (1), `interested` (2), `have` (4), `bitfield` (5), `request` (6), `piece` (7), keep-alive; ignores upload-related messages                             |
+| Verification       | SHA-1 per piece with Web Crypto; failed pieces are requeued and bad peers are dropped                                                                                         |
+| Magnet             | BEP 9 `ut_metadata` over BEP 10 extended messages; metadata SHA-1 checked against the magnet info hash                                                                        |
+| Trackers           | Add HTTP(S) trackers through the UI/API before or after task creation                                                                                                         |
 
 ### Not implemented (by design)
 
@@ -92,15 +92,15 @@ One Durable Object is one torrent session. The object name is the info hash (hex
 
 `task` is a singleton row:
 
-| Field group | Columns |
-|---|---|
-| Identity | `id` (info hash hex), `info_hash`, `name`, `torrent_key` |
-| Progress | `piece_length`, `piece_count`, `total_length`, `wanted_pieces`, `wanted_bytes`, `output_bytes`, `verified_pieces`, `verified_bytes`, `downloaded_bytes` |
-| Bitmaps | `wanted_bitmap`, `verified_bitmap` (BLOB, MSB-first) |
-| Metadata | `selection_json`, `files_json`, `trackers_json`, `peer_id` |
-| R2 multipart | `output_key`, `manifest_key`, `multipart_upload_id`, `multipart_parts_json`, `finalize_cursor`, `finalize_part` |
-| Scheduling | `status`, `wave_count`, `announcements`, `consecutive_failures`, `last_error`, timestamps |
-| Cost counters | `torrent_bytes`, `do_requests`, `alarm_count`, `wave_duration_ms`, `r2_put_ops`, `r2_get_ops`, `tracker_requests`, `peer_connections` |
+| Field group   | Columns                                                                                                                                                 |
+| ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Identity      | `id` (info hash hex), `info_hash`, `name`, `torrent_key`                                                                                                |
+| Progress      | `piece_length`, `piece_count`, `total_length`, `wanted_pieces`, `wanted_bytes`, `output_bytes`, `verified_pieces`, `verified_bytes`, `downloaded_bytes` |
+| Bitmaps       | `wanted_bitmap`, `verified_bitmap` (BLOB, MSB-first)                                                                                                    |
+| Metadata      | `selection_json`, `files_json`, `trackers_json`, `peer_id`                                                                                              |
+| R2 multipart  | `output_key`, `manifest_key`, `multipart_upload_id`, `multipart_parts_json`, `finalize_cursor`, `finalize_part`                                         |
+| Scheduling    | `status`, `wave_count`, `announcements`, `consecutive_failures`, `last_error`, timestamps                                                               |
+| Cost counters | `torrent_bytes`, `do_requests`, `alarm_count`, `wave_duration_ms`, `r2_put_ops`, `r2_get_ops`, `tracker_requests`, `peer_connections`                   |
 
 `piece` contains **only wanted pieces**:
 
@@ -201,7 +201,6 @@ Workers limits each invocation to **6 simultaneous outbound connection attempts*
 
 ---
 
-
 ## Cost estimate
 
 The status endpoint returns `usage` and `estimatedCost`. The UI renders it. The model is deliberately rough:
@@ -218,7 +217,6 @@ Counters are best-effort: DO requests and alarm wall time are exact; R2 PUT/GET 
 
 ---
 
-
 ## References
 
 - BEP 3 — The BitTorrent Protocol Specification
@@ -230,4 +228,3 @@ Counters are best-effort: DO requests and alarm wall time are exact; R2 PUT/GET 
 - Reference implementations consulted: `webtorrent/bittorrent-protocol`, `webtorrent/parse-torrent`, `webtorrent/bencode`
 
 ---
-

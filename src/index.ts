@@ -391,7 +391,10 @@ async function prepareMagnet(body: MagnetRequest, env: Env) {
 async function downloadObject(stub: DurableObjectStub, env: Env): Promise<Response> {
   const status = await readStatus(stub);
   if (!status || status.status !== "completed") {
-    return json({ error: "torrent is not completed yet", status: status?.status ?? "unknown" }, 409);
+    return json(
+      { error: "torrent is not completed yet", status: status?.status ?? "unknown" },
+      409,
+    );
   }
   if (status.outputDeleted || !status.outputKey) {
     return json({ error: "the output files expired and were deleted" }, 410);
@@ -416,10 +419,7 @@ async function streamObject(
   let status = await readStatus(stub, true);
   if (!status) return json({ error: "torrent session not found" }, 404);
   if (!status.media?.playable || !status.media.mime) {
-    return json(
-      { error: "selection is not a single complete video or audio file" },
-      409,
-    );
+    return json({ error: "selection is not a single complete video or audio file" }, 409);
   }
   if (status.outputDeleted) {
     return json({ error: "the output files expired and were deleted" }, 410);
@@ -516,10 +516,7 @@ async function streamObject(
   try {
     firstChunk = await readChunk();
   } catch (error) {
-    return json(
-      { error: error instanceof Error ? error.message : String(error) },
-      409,
-    );
+    return json({ error: error instanceof Error ? error.message : String(error) }, 409);
   }
   cursor += firstChunk.length;
 
@@ -608,7 +605,10 @@ async function listFiles(request: Request, env: Env, url: URL): Promise<Response
   const cursor = url.searchParams.get("cursor") ?? undefined;
   const limit = all
     ? 1000
-    : Math.min(1000, Math.max(1, Number.parseInt(url.searchParams.get("limit") ?? "100", 10) || 100));
+    : Math.min(
+        1000,
+        Math.max(1, Number.parseInt(url.searchParams.get("limit") ?? "100", 10) || 100),
+      );
 
   const result = await collectObjects(env, prefix, cursor, limit, all);
   return json({
@@ -638,9 +638,7 @@ function computeR2Quota(objects: ListedObject[]): {
   for (const object of objects) {
     bytes += object.size;
     const uploaded = Date.parse(object.uploaded);
-    const ageHours = Number.isFinite(uploaded)
-      ? Math.max(0, now - uploaded) / 3_600_000
-      : 0;
+    const ageHours = Number.isFinite(uploaded) ? Math.max(0, now - uploaded) / 3_600_000 : 0;
     // R2 storage is billed as the average of the daily peak. Any part of a
     // calendar day is treated as a full day in this conservative estimate.
     const ageDays = Math.min(30, Math.max(1, Math.ceil(ageHours / 24)));
@@ -651,8 +649,7 @@ function computeR2Quota(objects: ListedObject[]): {
     allowanceGbMonth: 10,
     accruedGbMonth,
     remainingGbMonth,
-    daysAtCurrentSize:
-      bytes > 0 ? (remainingGbMonth * 30) / (bytes / 1e9) : null,
+    daysAtCurrentSize: bytes > 0 ? (remainingGbMonth * 30) / (bytes / 1e9) : null,
     bytes,
   };
 }
@@ -817,14 +814,20 @@ async function deleteR2Object(env: Env, url: URL): Promise<Response> {
 // Routing / helpers
 // -----------------------------------------------------------------------------
 
-function parseTorrentRoute(
-  pathname: string,
-):
-  | {
-      id: string;
-      action: "start" | "pause" | "tick" | "download" | "stream" | "manifest" | "trackers" | "cleanup" | "expire" | null;
-    }
-  | null {
+function parseTorrentRoute(pathname: string): {
+  id: string;
+  action:
+    | "start"
+    | "pause"
+    | "tick"
+    | "download"
+    | "stream"
+    | "manifest"
+    | "trackers"
+    | "cleanup"
+    | "expire"
+    | null;
+} | null {
   const parts = pathname.split("/").filter(Boolean);
   if (parts.length < 3 || parts[0] !== "api" || parts[1] !== "torrents") return null;
   const id = parts[2];
@@ -833,7 +836,17 @@ function parseTorrentRoute(
   const action = parts.length === 4 ? parts[3] : null;
   if (
     action &&
-    !["start", "pause", "tick", "download", "stream", "manifest", "trackers", "cleanup", "expire"].includes(action)
+    ![
+      "start",
+      "pause",
+      "tick",
+      "download",
+      "stream",
+      "manifest",
+      "trackers",
+      "cleanup",
+      "expire",
+    ].includes(action)
   ) {
     return null;
   }
@@ -854,7 +867,9 @@ function parseTorrentRoute(
 }
 
 function authorized(request: Request, env: Env): boolean {
-  return Boolean(env.API_TOKEN) && request.headers.get("authorization") === `Bearer ${env.API_TOKEN}`;
+  return (
+    Boolean(env.API_TOKEN) && request.headers.get("authorization") === `Bearer ${env.API_TOKEN}`
+  );
 }
 
 function keyAllowed(key: string): boolean {
@@ -891,7 +906,8 @@ function apiDescription(env: Env): Record<string, unknown> {
       "POST /api/torrents/inspect": "parse a .torrent and return its files without creating a task",
       "POST /api/torrents?files=0,2&ranges=0-1048575&trackers=https://...&start=1":
         "upload a .torrent as the raw request body",
-      "POST /api/magnets": "JSON body { magnet, trackers?, files?, ranges? } — resolves BEP 9 metadata",
+      "POST /api/magnets":
+        "JSON body { magnet, trackers?, files?, ranges? } — resolves BEP 9 metadata",
       "POST /api/magnets/inspect": "resolve magnet metadata and return its files for selection",
       "GET /api/torrents/:infoHash": "task status (includes estimatedCost)",
       "GET /api/torrents/:infoHash?bits=1": "status plus the verified piece bitfield",

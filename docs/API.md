@@ -131,16 +131,16 @@ time.
 The UI toggle is on by default, and the Worker also defaults `freeOnly` to true
 when the flag is absent. It applies conservative caps:
 
-| Resource | Free-only cap |
-|---|---|
-| Output per task | bounded by the 9 GiB bucket budget (about 4.5 GiB with staging) |
-| Selected pieces per task | 4,096 |
-| Total pieces in the torrent | 20,000 |
-| Piece length | 2 MiB |
-| Peers per wave | 4 |
-| Verified bytes per wave | 4 MiB |
-| R2 bucket usage before a new task | 9 GiB safety budget |
-| Automatic retention | 1–720 hours, default 720; free allowance caps it |
+| Resource                          | Free-only cap                                                   |
+| --------------------------------- | --------------------------------------------------------------- |
+| Output per task                   | bounded by the 9 GiB bucket budget (about 4.5 GiB with staging) |
+| Selected pieces per task          | 4,096                                                           |
+| Total pieces in the torrent       | 20,000                                                          |
+| Piece length                      | 2 MiB                                                           |
+| Peers per wave                    | 4                                                               |
+| Verified bytes per wave           | 4 MiB                                                           |
+| R2 bucket usage before a new task | 9 GiB safety budget                                             |
+| Automatic retention               | 1–720 hours, default 720; free allowance caps it                |
 
 The 9 GiB bucket budget is a peak-storage guard, not a Cloudflare billing
 tier. 9 GiB is about 9.66 GB, deliberately just under the 10 GB free
@@ -305,4 +305,3 @@ No copyrighted content was downloaded for testing; the Debian ISO is a
 freely redistributable image.
 
 ---
-

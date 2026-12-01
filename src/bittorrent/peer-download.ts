@@ -213,7 +213,9 @@ export async function runPeerDownload(options: PeerDownloadOptions): Promise<Pee
                 throw new Error("peer sent too many corrupt pieces");
               }
             } else {
-              options.hooks.log(`R2 staging failed for piece ${completed.index}; peer ${peer} is not at fault`);
+              options.hooks.log(
+                `R2 staging failed for piece ${completed.index}; peer ${peer} is not at fault`,
+              );
             }
           }
           break;

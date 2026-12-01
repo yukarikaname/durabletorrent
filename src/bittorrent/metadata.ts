@@ -48,9 +48,7 @@ interface PeerAttemptOptions extends MetadataFetchOptions {
  * the magnet or supplied by the user. The returned bytes are the exact bencoded
  * `info` dictionary and are verified with SHA-1 against the magnet info hash.
  */
-export async function fetchMetadata(
-  options: MetadataFetchOptions,
-): Promise<MetadataFetchResult> {
+export async function fetchMetadata(options: MetadataFetchOptions): Promise<MetadataFetchResult> {
   const log = options.log ?? ((message: string) => console.log(message));
   const deadline = Date.now() + (options.timeoutMs ?? 45_000);
 
@@ -91,9 +89,7 @@ export async function fetchMetadata(
 
   if (peers.size === 0) {
     const detail = trackerErrors.slice(0, 3).join("; ");
-    throw new Error(
-      `no peers discovered for magnet metadata${detail ? ` (${detail})` : ""}`,
-    );
+    throw new Error(`no peers discovered for magnet metadata${detail ? ` (${detail})` : ""}`);
   }
 
   const candidates = shuffle([...peers.values()]).slice(0, 12);
@@ -211,9 +207,7 @@ async function fetchMetadataFromPeer(options: PeerAttemptOptions): Promise<Metad
         throw new Error("peer rejected metadata requests");
       }
 
-      const message = await wire.nextMessage(
-        Math.min(peerDeadline, Date.now() + 10_000),
-      );
+      const message = await wire.nextMessage(Math.min(peerDeadline, Date.now() + 10_000));
       if (message.id !== MessageId.Extended || message.payload.length < 2) continue;
       if (message.payload[0] !== UT_METADATA_ID) continue;
 

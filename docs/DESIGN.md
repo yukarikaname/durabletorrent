@@ -17,15 +17,15 @@ what is missing, who is connected, what it will cost, and where the output is.
 
 ### Color
 
-| Token | Value | Role |
-|---|---|---|
-| `--paper` | `#e4e9e4` | cool graph-paper field, not warm cream |
-| `--ink` | `#102b2f` | deep petrol for type and rules |
-| `--ink-2` | `#48615e` | secondary copy |
-| `--signal` | `#dfa33a` | verified pieces and live status |
-| `--verified` | `#2f7d64` | completed state |
-| `--dark` | `#0b2024` | the piece map's instrument panel |
-| `--danger` | `#a33a31` | errors and destructive actions |
+| Token        | Value     | Role                                   |
+| ------------ | --------- | -------------------------------------- |
+| `--paper`    | `#e4e9e4` | cool graph-paper field, not warm cream |
+| `--ink`      | `#102b2f` | deep petrol for type and rules         |
+| `--ink-2`    | `#48615e` | secondary copy                         |
+| `--signal`   | `#dfa33a` | verified pieces and live status        |
+| `--verified` | `#2f7d64` | completed state                        |
+| `--dark`     | `#0b2024` | the piece map's instrument panel       |
+| `--danger`   | `#a33a31` | errors and destructive actions         |
 
 The map is the only dark surface. Everything else sits directly on paper.
 

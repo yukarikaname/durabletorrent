@@ -49,4 +49,3 @@
 BitTorrent is a legitimate protocol. Download only content you have the rights to. This PoC intentionally does not upload/seed, but that does not remove legal or network-policy obligations.
 
 ---
-

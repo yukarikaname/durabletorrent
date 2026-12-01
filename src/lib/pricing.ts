@@ -88,7 +88,8 @@ export interface CostEstimate {
 
 export function estimateTaskCost(usage: TaskUsageMetrics): CostEstimate {
   const manifestBytes = usage.outputBytes > 0 ? 2048 : 0;
-  const r2StorageBytes = usage.torrentBytes + usage.stagingBytes + usage.outputBytes + manifestBytes;
+  const r2StorageBytes =
+    usage.torrentBytes + usage.stagingBytes + usage.outputBytes + manifestBytes;
   const r2StorageGb = r2StorageBytes / 1e9;
 
   const r2ClassA = usage.r2PutOps + 1; // .torrent PUT happens in the Worker
@@ -99,10 +100,8 @@ export function estimateTaskCost(usage: TaskUsageMetrics): CostEstimate {
 
   // Heuristics. Piece inserts/updates dominate; each alarm also writes the
   // alarm row and a task progress row.
-  const sqliteRowsWritten =
-    usage.wantedPieces + usage.verifiedPieces * 3 + usage.alarmCount * 6;
-  const sqliteRowsRead =
-    usage.wantedPieces + usage.verifiedPieces + usage.alarmCount * 12;
+  const sqliteRowsWritten = usage.wantedPieces + usage.verifiedPieces * 3 + usage.alarmCount * 6;
+  const sqliteRowsRead = usage.wantedPieces + usage.verifiedPieces + usage.alarmCount * 12;
 
   const workersRequests = doRequests + 1;
   const workersCpuMs = Math.max(

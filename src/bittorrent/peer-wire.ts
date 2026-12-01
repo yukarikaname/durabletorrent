@@ -70,7 +70,9 @@ export class PeerWire {
       const writer = socket.writable.getWriter() as WritableStreamDefaultWriter<Uint8Array>;
       const wire = new PeerWire(socket, reader, writer);
 
-      await wire.send(buildHandshake(options.infoHash, options.peerId, { extended: options.extended }));
+      await wire.send(
+        buildHandshake(options.infoHash, options.peerId, { extended: options.extended }),
+      );
       const bytes = await wire.readExactly(
         68,
         Date.now() + (options.handshakeTimeoutMs ?? LIMITS.handshakeTimeoutMs),
